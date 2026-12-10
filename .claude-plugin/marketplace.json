@@ -1,0 +1,30 @@
+{
+  "name": "hedge-fund-skills",
+  "owner": {
+    "name": "Carm1ne6"
+  },
+  "metadata": {
+    "description": "A hedge fund desk your AI runs: 10 skills on code that Jane Street, Goldman Sachs, BlackRock, Point72, Man Group, Microsoft and Google put on GitHub, plus Citadel Securities' FastFill rebuilt from the SEC's order and a market maker on the 7th-place model of Optiver's volatility contest.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "hedge-fund-skills",
+      "description": "Head of desk + 9 desk skills: Jane Street gate, Citadel FastFill, Goldman risk report, BlackRock tuner, Point72 streams, Man Group tick store, Microsoft alpha factory, Google forecast, market maker.",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/head-of-desk",
+        "./skills/jane-street-gate",
+        "./skills/citadel-fastfill",
+        "./skills/goldman-risk-report",
+        "./skills/blackrock-tuner",
+        "./skills/point72-streams",
+        "./skills/man-group-tick-store",
+        "./skills/microsoft-alpha-factory",
+        "./skills/google-forecast",
+        "./skills/market-maker"
+      ]
+    }
+  ]
+}
