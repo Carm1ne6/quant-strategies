@@ -21,6 +21,13 @@ You are the head of desk. You don't predict the market. You run a desk where an 
 | Risk | `goldman-risk-report` | volatility, drawdown, correlation and RSI flags |
 | Gate | `jane-street-gate` | quizzes the user before a new strategy goes to paper |
 
+## The inbox: bots and strategies
+
+Two more folders feed the desk. Run them first; their files land in `bots/out/` and `strategies/out/`.
+
+- **Bots** (`bots/<name>/bot.py`, official feeds, no keys): `sec-13f-tracker`, `cftc-hedge-fund-positioning`, `insider-buys`, `short-volume`, `macro-regime`, `factor-monitor`, `vix-term-structure`, `crypto-funding-oi`, `options-positioning`, `earnings-calendar-drift`. Risk reads `macro-regime`, `vix-term-structure` and `cftc-hedge-fund-positioning` before it clears anything. Research reads `sec-13f-tracker`, `insider-buys` and `factor-monitor` for ideas.
+- **Strategies** (`strategies/<name>/strategy.py`, rules from the funds' own papers): `aqr-tsmom`, `aqr-century-trend`, `aqr-betting-against-beta`, `aqr-momentum-rank`, `aqr-carry-currency`, `bridgewater-all-weather`, `worldquant-101-alphas`, `turtle-trading`, `pairs-trading-gatev`, `avellaneda-lee-stat-arb`, `fama-french-factors`, `bollerslev-variance-risk-premium`, `thorp-kelly-sizing`, `almgren-chriss-execution`. A strategy's signal is an idea like any other: it still goes through tuning, risk and the gate before paper. `thorp-kelly-sizing` caps every size, and `almgren-chriss-execution` slices any order bigger than 1% of a ticker's daily volume.
+
 ## First run
 
 Ask the user once and save the answers to `desk/limits.md`:
@@ -48,9 +55,11 @@ Never invent a missing limit. Then create `desk/` with `data/`, `ideas/`, `tests
 Default times (the user can move any of them). In Claude Code run them with a scheduled task or `/loop`; in Grok Bot make one routine per line (routines run at least 5 minutes apart).
 
 ```
+21:30  bots                  (all ten, one after another)
 22:00  man-group-tick-store
 22:30  point72-streams        (summary of the day's recording)
 23:00  microsoft-alpha-factory
+23:30  strategies            (today's signals into desk/ideas/)
 00:00  google-forecast
 01:00  blackrock-tuner
 02:00  market-maker
