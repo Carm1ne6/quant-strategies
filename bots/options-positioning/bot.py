@@ -107,13 +107,17 @@ def main():
     for sym in [x.strip().upper() for x in a.tickers.split(",") if x.strip()]:
         tk = yf.Ticker(sym, session=sess)
         h = tk.history(period="5d")
-        if h.empty:
-            print(f"{sym}: no price data, skipped")
+        closes = h.Close.dropna() if "Close" in h else h.iloc[:0]
+        if closes.empty:
+            print(f"{sym}: no usable close, skipped")
             continue
-        spot = float(h.Close.iloc[-1])
+        spot = float(closes.iloc[-1])
         df = load_chains(tk, spot, a.max_days, a.max_expiries)
         s, st = analyse(sym, spot, df)
         summ.append(s)
+        if st.empty:
+            print(f"{sym}: no strikes within 15% of spot {spot:,.2f}, strike table skipped")
+            continue
         st.insert(0, "symbol", sym)
         allstrikes.append(st)
     if not summ:
