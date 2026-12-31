@@ -246,18 +246,24 @@ class ApiModel:
         except ImportError:
             sys.exit("The openai package is missing. Run: python -m pip install -r astra/requirements.txt")
         self.client = OpenAI()
+        self.base_url = os.environ.get("ASTRA_BASE_URL") or ""
+        if self.base_url:
+            self.client = OpenAI(base_url=self.base_url)
         self.model = model
         self.effort = effort
         self.instructions = instructions
         self.prev = None
+        self.history = []
+        self.stateless = bool(os.environ.get("ASTRA_STATELESS"))
         self.text = ""
 
     def _create(self, items):
         import openai
         kw = dict(model=self.model, instructions=self.instructions, input=items, tools=TOOLS)
+        kw["stream"] = False
         if self.effort != "default":
             kw["reasoning"] = {"effort": self.effort}
-        if self.prev:
+        if self.prev and not self.stateless:
             kw["previous_response_id"] = self.prev
         delay = 5
         for attempt in range(6):
@@ -281,7 +287,12 @@ class ApiModel:
             items = [{"type": "function_call_output", "call_id": cid, "output": out} for cid, out in outputs]
             if user_text:
                 items.append({"role": "user", "content": user_text})
-        resp = self._create(items)
+        payload = items
+        if self.stateless:
+            payload = self.history + items
+        resp = self._create(payload)
+        if self.stateless:
+            self.history = payload + [o.model_dump(exclude_none=True) for o in resp.output]
         self.prev = resp.id
         self.text = getattr(resp, "output_text", "") or ""
         return [dict(call_id=i.call_id, name=i.name, arguments=i.arguments)
