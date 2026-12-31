@@ -4,6 +4,7 @@ Prints, per alpha: today's top 5 and bottom 5 names and the alpha's 1-year infor
 (mean daily cross-sectional rank correlation between the alpha at the close and the next day's return).
 """
 import sys
+import os
 import time
 from datetime import date, timedelta
 from pathlib import Path
@@ -33,6 +34,20 @@ def info_coefficient(alpha, fwd, days=252):
     return (ic.mean(), (ic > 0).mean(), len(ic)) if len(ic) > 20 else (np.nan, np.nan, len(ic))
 
 
+def ic_unseen(alpha, fwd, days=252, frac=None):
+    """IC of the alphas on the unseen part only: the last (1 - frac) of the sample."""
+    if frac is None:
+        try:
+            frac = float(os.environ.get("BT_SPLIT_FRAC", "0.7"))
+        except ValueError:
+            frac = 0.7
+    a = alpha.rank(axis=1).iloc[-days - 1:-1]
+    cut = a.index[min(max(int(len(a) * frac), 20), len(a) - 20)] if len(a) >= 20 else None
+    if cut is None:
+        return np.nan, np.nan, 0
+    return info_coefficient(a.loc[a.index > cut], fwd, days=len(a.loc[a.index > cut]))
+
+
 def main():
     t0 = time.time()
     p = cli.parser(__doc__, (date.today() - timedelta(days=365 * 4 + 30)).isoformat(), SP65)
@@ -54,7 +69,7 @@ def main():
           f"vwap {'proxy (H+L+C)/3, marked *' if vwap is not None else 'not used'}")
     nums = [int(x) for x in args.only.split(",") if x] or sorted(A.FORMULAS)
     done, skipped, rows, last = [], {}, {}, {}
-    print(f"\n{'alpha':7s}{'IC':>8s}{'hit':>6s}  top 5 (long)               bottom 5 (short)")
+    print(f"\n{'alpha':7s}{'IC':>8s}{'hit':>6s} {'OS_IC':>7s}{'OS_hit':>7s}  top 5 (long)               bottom 5 (short)")
     for n in nums:
         uses_vwap = "vwap" in A.compile_alpha(n)[1]
         try:
@@ -70,10 +85,12 @@ def main():
             skipped[n] = "not enough history for the windows"
             continue
         ic, hit, _ = info_coefficient(al, fwd)
+        ic_os, hit_os, _ = ic_unseen(al, fwd)
         order = row.sort_values()
         top, bot = list(order.index[::-1][:5]), list(order.index[:5])
         tag = "*" if uses_vwap else " "
-        print(f"#{n:03d}{tag}  {ic:+8.3f}{hit*100:5.0f}%  {' '.join(top):27s}{' '.join(bot)}")
+        os_txt = f"{ic_os:+7.3f}{hit_os*100:5.0f}%" if ic_os == ic_os else f"{'n/a':>7s}{'':6s}"
+        print(f"#{n:03d}{tag}  {ic:+8.3f}{hit*100:5.0f}% {os_txt}  {' '.join(top):27s}{' '.join(bot)}")
         done.append(n)
         last[f"alpha{n:03d}"] = row
         rows[n] = ic

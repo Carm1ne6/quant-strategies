@@ -4,6 +4,8 @@ Conventions: a weight set decided with data up to the close of day d is traded
 at that close (cost charged then) and earns the returns of day d+1 onward.
 Costs are `cost_bps` per unit of traded notional (each side).
 """
+import os
+
 import numpy as np
 import pandas as pd
 
@@ -81,16 +83,46 @@ def run_daily(rets, W, cost_bps=5.0):
     return net, trade.sum() / max(len(net) / 252, 1e-9)
 
 
-def show(results, notes=None):  # values: (returns, turnover) or (returns, turnover, periods per year)
-    """Print one compact table. results: {name: (daily returns, turnover or None)}."""
-    print(f"{'':28s}{'CAGR':>8s}{'Vol':>8s}{'Sharpe':>8s}{'MaxDD':>8s}{'Turn/yr':>9s}  period")
+def split_point(index, frac):
+    """Date that ends the in-sample part: the first `frac` of the observations."""
+    if len(index) < 20:
+        return None
+    return index[min(max(int(len(index) * frac), 20), len(index) - 20)]
+
+
+def show(results, notes=None, split_frac=None):  # values: (returns, turnover) or (returns, turnover, periods per year)
+    """Print one compact table. results: {name: (daily returns, turnover or None)}.
+
+    `split_frac` (default: env BT_SPLIT_FRAC, 0.7) adds in-sample / unseen columns: the
+    backtest is cut at that fraction of its observations and both halves are reported.
+    """
+    if split_frac is None:
+        try:
+            split_frac = float(os.environ.get("BT_SPLIT_FRAC", "0.7"))
+        except ValueError:
+            split_frac = 0.7
+    print(f"{'':28s}{'CAGR':>8s}{'Vol':>8s}{'Sharpe':>8s}{'MaxDD':>8s}{'Turn/yr':>9s}"
+          f"{'  IS_Shp':>8s}{'OS_Shp':>8s}{'OS_CAGR':>9s}  period")
+    cuts = {}
     for name, val in results.items():
         ret, to = val[0], val[1]
         ppy = val[2] if len(val) > 2 else 252
         m = metrics(ret, to, ppy)
         tos = f"{to:8.1f}x" if to is not None and not pd.isna(to) else "      n/a"
         per = f"{m.get('start', '')}..{m.get('end', '')}"
-        print(f"{name[:27]:28s}{m['cagr']*100:7.1f}%{m['vol']*100:7.1f}%{m['sharpe']:8.2f}{m['maxdd']*100:7.1f}%{tos}  {per}")
+        extra = f"{'      n/a':>8s}{'      n/a':>8s}{'      n/a':>9s}"
+        if split_frac and split_frac > 0 and not pd.isna(m["cagr"]):
+            cut = split_point(ret.index, split_frac)
+            if cut is not None:
+                ins = metrics(ret.loc[:cut], None, ppy)
+                out = metrics(ret.loc[ret.index > cut], None, ppy)
+                extra = f"{ins['sharpe']:8.2f}{out['sharpe']:8.2f}{out['cagr']*100:8.1f}%"
+                cuts[name] = cut.date()
+        print(f"{name[:27]:28s}{m['cagr']*100:7.1f}%{m['vol']*100:7.1f}%{m['sharpe']:8.2f}{m['maxdd']*100:7.1f}%{tos}{extra}  {per}")
+    if cuts:
+        first = next(iter(cuts.items()))
+        print(f"split: in-sample up to {first[1]} ({split_frac:.0%} of observations), "
+              f"unseen after it; IS_Shp / OS_Shp / OS_CAGR are Sharpe in-sample, Sharpe unseen, CAGR unseen")
     for n in notes or []:
         print("note:", n)
 
